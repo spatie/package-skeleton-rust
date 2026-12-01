@@ -18,6 +18,8 @@ Set `RUSTDOCFLAGS` to `-D warnings` when running the documentation commands. In 
 
 README.md and all Markdown pages in docs/ participate in rustdoc tests. Setup lines prefixed with `# ` compile and execute but are hidden in rendered rustdoc. Assertions check the examples' results.
 
+Integration tests, nested helpers and fixtures under `tests/` are included in the Cargo package. Review `cargo package --list` to confirm that fixtures are present and safe to distribute. `cargo package` builds the packaged library but does not run its tests.
+
 Check the minimum supported Rust version:
 
 ```sh

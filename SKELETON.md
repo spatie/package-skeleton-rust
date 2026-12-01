@@ -41,6 +41,8 @@ The crate includes README.md as its root rustdoc. build.rs discovers Markdown gu
 
 The docs and build script must stay in the Cargo package because downstream builds and doctests use them. `cargo package` in CI verifies that the distributed crate builds, not only the checkout.
 
+The package also includes the complete `tests/` directory, including nested integration tests, shared helpers and fixtures. Keep fixtures safe to distribute and review `cargo package --list` before publishing.
+
 ## Automation
 
 - CI runs stable Rust on Linux, macOS and Windows, with rustfmt, Clippy denying warnings, tests, executable documentation and warning-free rustdoc.
