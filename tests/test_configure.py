@@ -186,7 +186,7 @@ class ConfigureTest(unittest.TestCase):
             text=True,
         )
         self.assertEqual(packaged.returncode, 0, packaged.stderr)
-        files = packaged.stdout.splitlines()
+        files = [Path(name).as_posix() for name in packaged.stdout.splitlines()]
         self.assertIn("tests/common/mod.rs", files)
         self.assertIn("tests/fixtures/name.bin", files)
         self.assertNotIn("tests/__pycache__/test_configure.pyc", files)
