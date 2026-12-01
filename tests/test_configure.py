@@ -167,6 +167,30 @@ class ConfigureTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(self.snapshot(), before)
 
+    @unittest.skipUnless(shutil.which("cargo"), "Cargo is needed to inspect packaging")
+    def test_packages_nested_test_helpers_and_fixtures_without_python_cache(self):
+        for name, content in (
+            ("tests/common/mod.rs", b"pub const NAME: &str = \"Freek\";"),
+            ("tests/fixtures/name.bin", b"Freek\x00"),
+            ("tests/__pycache__/test_configure.pyc", b"cached Python"),
+        ):
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        configured = self.configure("--defaults")
+        self.assertEqual(configured.returncode, 0, configured.stderr)
+        packaged = subprocess.run(
+            ["cargo", "package", "--allow-dirty", "--list"],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(packaged.returncode, 0, packaged.stderr)
+        files = [Path(name).as_posix() for name in packaged.stdout.splitlines()]
+        self.assertIn("tests/common/mod.rs", files)
+        self.assertIn("tests/fixtures/name.bin", files)
+        self.assertNotIn("tests/__pycache__/test_configure.pyc", files)
+
     def test_does_not_change_git_build_files_or_binary_assets(self):
         for name in (".git/config", "target/cache", "asset.bin"):
             path = self.root / name
