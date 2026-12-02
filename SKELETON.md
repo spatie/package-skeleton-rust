@@ -50,7 +50,7 @@ The package also includes the complete `tests/` directory, including nested inte
 - A separate job runs cargo audit. Dependabot updates Cargo dependencies and GitHub Actions weekly.
 - The template itself runs its Python configurator regression tests in the OS matrix before creating a sample crate. These steps are no-ops after configuration.
 - Formatting is checked, not committed by CI. Dependency updates are reviewed, not auto-merged. Changelog changes are written by maintainers, not a release-triggered write workflow.
-- No publishing workflow is supplied. Before a release, update CHANGELOG.md, run the documented checks, review `cargo package --list` and publish only when authorized. Enable required status checks on the new repository.
+- Configuration turns `.github/workflows/release.yml.stub` into a tag-triggered trusted-publishing workflow with the generated crate name. The skeleton itself has no active release workflow. Follow [release setup](docs/releasing.md) for each generated crate's crates.io publisher and protected GitHub environment. Only the next stable registry patch can publish; release authorization is still required.
 
 ## Maintaining the template
 
