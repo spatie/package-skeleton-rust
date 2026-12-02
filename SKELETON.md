@@ -25,6 +25,8 @@ python3 configure.py --defaults --crate-name spatie-example \
 
 `--defaults` accepts the supplied values and remaining defaults without confirmation. The interactive path shows a summary and requires confirmation. `--no-check` configures without invoking Cargo. Configuration writes no Git history and performs no publication, pushes, repository creation or dependency installation. It removes this file, its own script and its Python tests. It then generates Cargo.lock and runs format, Clippy and tests unless `--no-check` was given. Cargo check failures return a nonzero exit status; the configured files remain available to fix. When skipping checks, generate Cargo.lock before using `--locked` commands.
 
+Configuration also runs `scripts/setup-github.py` automatically. Install GitHub CLI, authenticate with repository Administration write access, and clone the generated GitHub repository before running configuration. The setup verifies `origin`, enables Discussions, disables Projects and Wiki, and creates the protected `release` environment with reviewer `freekmurze`, no administrator bypass, and only `v*` tags. Existing protections are verified without being overwritten. Failed or refused setup returns nonzero without removing the generated package. Use `--no-github` for offline/CI configuration and run `python3 scripts/setup-github.py` later. The helper prints exact settings links and the manual first-publication and crates.io publisher steps; these are also retained in the README. No secrets are saved.
+
 ## Start the real library
 
 Replace `greet` and its examples/tests. Edit Cargo keywords and categories. Set the package version as appropriate.
