@@ -82,14 +82,29 @@ class ConfigureTest(unittest.TestCase):
                 "protected_branches": False,
                 "custom_branch_policies": True,
             },
-            "protection_rules": [
-                {
-                    "type": "required_reviewers",
-                    "reviewers": [{"type": "User", "reviewer": {"id": 483853}}],
-                }
-            ],
+            "protection_rules": [],
         }
         policy = {"total_count": 1, "branch_policies": [{"name": "v*", "type": "tag"}]}
+        tags = {
+            "id": 123,
+            "name": "Release tags: maintainers and admins",
+            "target": "tag",
+            "enforcement": "active",
+            "bypass_actors": [
+                {
+                    "actor_id": 2,
+                    "actor_type": "RepositoryRole",
+                    "bypass_mode": "always",
+                },
+                {
+                    "actor_id": 5,
+                    "actor_type": "RepositoryRole",
+                    "bypass_mode": "always",
+                },
+            ],
+            "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},
+            "rules": [{"type": "creation"}, {"type": "update"}, {"type": "deletion"}],
+        }
         cases = (
             "missing",
             "existing",
@@ -99,6 +114,11 @@ class ConfigureTest(unittest.TestCase):
             "branch-policy",
             "refused",
             "wrong-origin",
+            "tags-disabled",
+            "tags-writer",
+            "tags-missing-update",
+            "tags-exclusion",
+            "tags-refused",
         )
         for case in cases:
             with self.subTest(case=case):
@@ -113,17 +133,33 @@ class ConfigureTest(unittest.TestCase):
                     if case in {"missing", "refused"}
                     else copy.deepcopy(valid),
                     "policies": copy.deepcopy(policy),
+                    "tags": None
+                    if case in {"missing", "tags-refused"}
+                    else copy.deepcopy(tags),
                 }
                 if case == "bypass":
                     state["environment"]["can_admins_bypass"] = True
                 if case == "reviewer":
-                    state["environment"]["protection_rules"][0]["reviewers"][0][
-                        "reviewer"
-                    ]["id"] = 42
+                    state["environment"]["protection_rules"] = [
+                        {
+                            "type": "required_reviewers",
+                            "reviewers": [{"type": "User", "reviewer": {"id": 483853}}],
+                        }
+                    ]
                 if case == "extra-policy":
                     state["policies"]["total_count"] = 2
                 if case == "branch-policy":
                     state["policies"]["branch_policies"][0]["type"] = "branch"
+                if case == "tags-disabled":
+                    state["tags"]["enforcement"] = "disabled"
+                if case == "tags-writer":
+                    state["tags"]["bypass_actors"][0]["actor_id"] = 4
+                if case == "tags-missing-update":
+                    state["tags"]["rules"].pop(1)
+                if case == "tags-exclusion":
+                    state["tags"]["conditions"]["ref_name"]["exclude"] = [
+                        "refs/tags/v1*"
+                    ]
                 original = copy.deepcopy(state)
 
                 def run(command, **kwargs):
@@ -141,7 +177,21 @@ class ConfigureTest(unittest.TestCase):
                         return subprocess.CompletedProcess(command, 0, remote, "")
                     method, path = command[3:5]
                     body = json.loads(kwargs["input"]) if kwargs.get("input") else None
-                    if path.endswith("/deployment-branch-policies"):
+                    if "/rulesets" in path:
+                        if method == "POST":
+                            if case == "tags-refused":
+                                status, error = (
+                                    1,
+                                    "gh: Resource not accessible (HTTP 403)",
+                                )
+                            else:
+                                state["tags"] = {"id": 123, **body}
+                        data = (
+                            ([state["tags"]] if state["tags"] else [])
+                            if "?" in path
+                            else state["tags"]
+                        )
+                    elif path.endswith("/deployment-branch-policies"):
                         if method == "POST":
                             state["policies"] = {
                                 "total_count": 1,
@@ -169,7 +219,9 @@ class ConfigureTest(unittest.TestCase):
                                                 for r in body["reviewers"]
                                             ],
                                         }
-                                    ],
+                                    ]
+                                    if body["reviewers"]
+                                    else [],
                                 }
                         data = state["environment"]
                         if data is None and not status:
@@ -203,6 +255,7 @@ class ConfigureTest(unittest.TestCase):
                             valid["protection_rules"],
                         )
                         self.assertEqual(state["policies"], policy)
+                        self.assertEqual(state["tags"], tags)
                         self.assertEqual(
                             state["repo"],
                             {
@@ -219,6 +272,7 @@ class ConfigureTest(unittest.TestCase):
                         self.assertEqual(status, 1)
                         self.assertEqual(state["environment"], original["environment"])
                         self.assertEqual(state["policies"], original["policies"])
+                        self.assertEqual(state["tags"], original["tags"])
                     self.assertIn(
                         f"https://crates.io/crates/{setup.CRATE}/settings",
                         output.getvalue(),
@@ -228,7 +282,7 @@ class ConfigureTest(unittest.TestCase):
                     )
                     if case == "wrong-origin":
                         self.assertEqual(state, original)
-                    if case == "refused":
+                    if case in {"refused", "tags-refused"}:
                         self.assertIn("HTTP 403", error.getvalue())
 
     def test_configures_metadata_imports_docs_and_cleanup(self):
@@ -309,9 +363,7 @@ class ConfigureTest(unittest.TestCase):
             "https://github.com/apollographql/skills/tree/main/skills/rust-best-practices",
             readme,
         )
-        self.assertIn(
-            "https://spatie.be/github-ad-image/photo-tools-rust.jpg", readme
-        )
+        self.assertIn("https://spatie.be/github-ad-image/photo-tools-rust.jpg", readme)
         self.assertIn("https://spatie.be/github-ad-click/photo-tools-rust", readme)
         self.assertEqual(
             re.findall(r"^## (.+)$", readme, re.MULTILINE),
@@ -486,7 +538,7 @@ class ConfigureTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("cargo"), "Cargo is needed to inspect packaging")
     def test_packages_nested_test_helpers_and_fixtures_without_python_cache(self):
         for name, content in (
-            ("tests/common/mod.rs", b"pub const NAME: &str = \"Freek\";"),
+            ("tests/common/mod.rs", b'pub const NAME: &str = "Freek";'),
             ("tests/fixtures/name.bin", b"Freek\x00"),
             ("tests/__pycache__/test_configure.pyc", b"cached Python"),
         ):
