@@ -31,6 +31,8 @@ Configuration also runs `scripts/setup-github.py` automatically. Install GitHub 
 
 Replace `greet` and its examples/tests. Edit Cargo keywords and categories. Set the package version as appropriate.
 
+For a Laravel package, use [package-template-laravel-rust](https://github.com/spatie/package-template-laravel-rust), which includes the provider lifecycle and framework compatibility checks. This standalone skeleton intentionally has no Laravel dependency. If adding Laravel integration here, use `laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false }` and `spatie-laravel-package-tools = ">=0.1.4, <1.0"`. Raise a lower bound only when an API requires it, and test both that version and the newest available release. The range permits future 0.x minor releases, which can contain breaking changes; it does not guarantee their compatibility.
+
 The README ad image and click URL use the configured repository name, such as `period-rust`. Arrange a matching ad image on spatie.be before publishing; unregistered names return 404.
 
 Follow the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html): snake_case functions, conventional conversions, documented public items, private fields, `Debug` on public types, and typed errors implementing `std::error::Error` when an API can fail. Add `# Errors`, `# Panics` and `# Safety` sections only where relevant. Do not add error types, builders or traits to an API that does not need them.
